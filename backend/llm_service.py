@@ -19,7 +19,7 @@ class LLMTaskPlanner:
         
         try:
             response = self.client.chat.completions.create(
-                model="gpt-4-turbo-preview",
+                model="gpt-4o-mini",  # Use available model
                 messages=[
                     {"role": "system", "content": "You are an expert project manager and task planner."},
                     {"role": "user", "content": prompt}
@@ -144,27 +144,170 @@ Guidelines:
         }
     
     def _generate_fallback_plan(self, goal_text: str, timeline_weeks: int) -> Dict[str, Any]:
-        """Generate a basic plan when LLM is unavailable."""
-        basic_tasks = [
-            {"title": "Research and Planning", "hours": 8, "priority": "high"},
-            {"title": "Design Phase", "hours": 16, "priority": "high"},
-            {"title": "Development/Implementation", "hours": 24, "priority": "medium"},
-            {"title": "Testing and Quality Assurance", "hours": 12, "priority": "medium"},
-            {"title": "Review and Refinement", "hours": 8, "priority": "low"}
+        """Generate context-aware plan when LLM is unavailable."""
+        goal_lower = goal_text.lower()
+        
+        # Determine goal type and generate appropriate tasks
+        if any(word in goal_lower for word in ['web app', 'application', 'software', 'development', 'coding', 'api', 'website', 'system']):
+            tasks = self._get_software_dev_tasks(timeline_weeks, goal_text)
+        elif any(word in goal_lower for word in ['mobile', 'app', 'ios', 'android', 'flutter', 'react native']):
+            tasks = self._get_mobile_dev_tasks(timeline_weeks, goal_text)
+        elif any(word in goal_lower for word in ['event', 'party', 'meeting', 'conference', 'organize', 'venue', 'catering']):
+            tasks = self._get_event_planning_tasks(timeline_weeks, goal_text)
+        elif any(word in goal_lower for word in ['learn', 'study', 'course', 'tutorial', 'skill', 'training']):
+            tasks = self._get_learning_tasks(timeline_weeks, goal_text)
+        elif any(word in goal_lower for word in ['marketing', 'campaign', 'social media', 'content', 'launch']):
+            tasks = self._get_marketing_tasks(timeline_weeks, goal_text)
+        elif any(word in goal_lower for word in ['business', 'startup', 'company', 'product', 'service']):
+            tasks = self._get_business_tasks(timeline_weeks, goal_text)
+        else:
+            tasks = self._get_generic_tasks(timeline_weeks, goal_text)
+        
+        return self._structure_fallback_tasks(tasks, goal_text, timeline_weeks)
+    
+    def _get_software_dev_tasks(self, timeline_weeks: int = 4, goal_text: str = "") -> List[Dict]:
+        base_tasks = [
+            {"title": "Requirements Analysis & Planning", "hours": 8, "priority": "high", "deps": []},
+            {"title": "System Design & Architecture", "hours": 12, "priority": "high", "deps": [0]},
+            {"title": "Database Schema Design", "hours": 6, "priority": "high", "deps": [1]},
+            {"title": "Backend API Development", "hours": 20, "priority": "high", "deps": [2]},
+            {"title": "Frontend Development", "hours": 24, "priority": "medium", "deps": [3]},
+            {"title": "User Authentication System", "hours": 8, "priority": "medium", "deps": [3]},
+            {"title": "API Integration", "hours": 6, "priority": "medium", "deps": [4, 5]},
+            {"title": "Testing & Quality Assurance", "hours": 12, "priority": "medium", "deps": [6]},
+            {"title": "Deployment Setup", "hours": 4, "priority": "low", "deps": [7]},
+            {"title": "Documentation & Handover", "hours": 4, "priority": "low", "deps": [8]}
         ]
         
+        # Customize based on goal specifics
+        if "task management" in goal_text.lower():
+            base_tasks[4]["title"] = "Task Management Interface"
+            base_tasks[5]["title"] = "User Roles & Permissions"
+        elif "e-commerce" in goal_text.lower() or "shopping" in goal_text.lower():
+            base_tasks[4]["title"] = "Product Catalog Interface"
+            base_tasks[5]["title"] = "Payment Integration"
+        elif "blog" in goal_text.lower() or "cms" in goal_text.lower():
+            base_tasks[4]["title"] = "Content Management Interface"
+            base_tasks[5]["title"] = "Editor & Publishing System"
+        
+        # Adjust for timeline
+        if timeline_weeks <= 2:
+            # Short timeline - remove some tasks
+            return base_tasks[:6]
+        elif timeline_weeks >= 8:
+            # Long timeline - add more detailed tasks
+            extended_tasks = base_tasks + [
+                {"title": "Performance Optimization", "hours": 8, "priority": "low", "deps": [7]},
+                {"title": "Security Audit & Fixes", "hours": 6, "priority": "medium", "deps": [7]},
+                {"title": "User Training & Support", "hours": 4, "priority": "low", "deps": [9]}
+            ]
+            return extended_tasks
+        
+        return base_tasks
+    
+    def _get_mobile_dev_tasks(self, timeline_weeks: int = 4, goal_text: str = "") -> List[Dict]:
+        tasks = [
+            {"title": "App Requirements & User Stories", "hours": 6, "priority": "high", "deps": []},
+            {"title": "UI/UX Design & Wireframes", "hours": 12, "priority": "high", "deps": [0]},
+            {"title": "Setup Development Environment", "hours": 4, "priority": "high", "deps": []},
+            {"title": "Core App Structure", "hours": 8, "priority": "high", "deps": [2]},
+            {"title": "User Interface Development", "hours": 16, "priority": "medium", "deps": [1, 3]},
+            {"title": "Backend/API Integration", "hours": 10, "priority": "medium", "deps": [4]},
+            {"title": "Device Testing (iOS/Android)", "hours": 8, "priority": "medium", "deps": [5]},
+            {"title": "Performance Optimization", "hours": 6, "priority": "low", "deps": [6]},
+            {"title": "App Store Preparation", "hours": 4, "priority": "low", "deps": [7]}
+        ]
+        return tasks[:6] if timeline_weeks <= 3 else tasks
+    
+    def _get_event_planning_tasks(self, timeline_weeks: int = 4, goal_text: str = "") -> List[Dict]:
+        base_tasks = [
+            {"title": "Event Scope & Budget Planning", "hours": 4, "priority": "high", "deps": []},
+            {"title": "Venue Research & Booking", "hours": 6, "priority": "high", "deps": [0]},
+            {"title": "Catering Service Selection", "hours": 4, "priority": "high", "deps": [0]},
+            {"title": "Activity Planning & Equipment", "hours": 6, "priority": "medium", "deps": [1]},
+            {"title": "Guest List & Invitations", "hours": 3, "priority": "medium", "deps": [0]},
+            {"title": "Transportation & Logistics", "hours": 4, "priority": "medium", "deps": [1]},
+            {"title": "Event Timeline & Coordination", "hours": 3, "priority": "medium", "deps": [2, 3, 4]},
+            {"title": "Final Confirmations & Setup", "hours": 4, "priority": "high", "deps": [5, 6]},
+            {"title": "Event Execution & Management", "hours": 8, "priority": "high", "deps": [7]},
+            {"title": "Post-Event Cleanup & Review", "hours": 2, "priority": "low", "deps": [8]}
+        ]
+        
+        # Customize based on event type
+        if "team building" in goal_text.lower():
+            base_tasks[3]["title"] = "Team Building Activities Planning"
+        elif "conference" in goal_text.lower():
+            base_tasks[3]["title"] = "Speaker Coordination & AV Setup"
+        elif "wedding" in goal_text.lower():
+            base_tasks[3]["title"] = "Ceremony & Reception Planning"
+        
+        return base_tasks[:7] if timeline_weeks <= 2 else base_tasks
+    
+    def _get_learning_tasks(self, timeline_weeks: int = 4, goal_text: str = "") -> List[Dict]:
+        tasks = [
+            {"title": "Learning Goals & Curriculum Planning", "hours": 2, "priority": "high", "deps": []},
+            {"title": "Resource Gathering & Setup", "hours": 3, "priority": "high", "deps": [0]},
+            {"title": "Foundation Concepts Study", "hours": 12, "priority": "high", "deps": [1]},
+            {"title": "Hands-on Practice Exercises", "hours": 16, "priority": "medium", "deps": [2]},
+            {"title": "Build Practice Project #1", "hours": 10, "priority": "medium", "deps": [3]},
+            {"title": "Advanced Topics Study", "hours": 12, "priority": "medium", "deps": [4]},
+            {"title": "Build Practice Project #2", "hours": 12, "priority": "low", "deps": [5]},
+            {"title": "Portfolio & Documentation", "hours": 4, "priority": "low", "deps": [6]}
+        ]
+        return tasks[:5] if timeline_weeks <= 3 else tasks
+    
+    def _get_marketing_tasks(self, timeline_weeks: int = 4, goal_text: str = "") -> List[Dict]:
+        return [
+            {"title": "Market Research & Analysis", "hours": 8, "priority": "high", "deps": []},
+            {"title": "Target Audience Definition", "hours": 4, "priority": "high", "deps": [0]},
+            {"title": "Brand Strategy & Messaging", "hours": 6, "priority": "high", "deps": [1]},
+            {"title": "Content Creation Plan", "hours": 4, "priority": "medium", "deps": [2]},
+            {"title": "Visual Assets & Design", "hours": 8, "priority": "medium", "deps": [3]},
+            {"title": "Campaign Channel Setup", "hours": 6, "priority": "medium", "deps": [2]},
+            {"title": "Content Production", "hours": 12, "priority": "medium", "deps": [4, 5]},
+            {"title": "Campaign Launch", "hours": 4, "priority": "high", "deps": [6]},
+            {"title": "Performance Monitoring", "hours": 8, "priority": "low", "deps": [7]}
+        ]
+    
+    def _get_business_tasks(self, timeline_weeks: int = 4, goal_text: str = "") -> List[Dict]:
+        return [
+            {"title": "Business Plan & Strategy", "hours": 12, "priority": "high", "deps": []},
+            {"title": "Market Validation & Research", "hours": 8, "priority": "high", "deps": [0]},
+            {"title": "Legal Structure & Registration", "hours": 6, "priority": "high", "deps": [1]},
+            {"title": "Financial Planning & Funding", "hours": 8, "priority": "high", "deps": [2]},
+            {"title": "Product/Service Development", "hours": 20, "priority": "medium", "deps": [1, 3]},
+            {"title": "Brand & Marketing Strategy", "hours": 6, "priority": "medium", "deps": [4]},
+            {"title": "Operations & Systems Setup", "hours": 8, "priority": "medium", "deps": [3]},
+            {"title": "Launch Preparation", "hours": 6, "priority": "low", "deps": [5, 6]},
+            {"title": "Go-to-Market Execution", "hours": 8, "priority": "low", "deps": [7]}
+        ]
+    
+    def _get_generic_tasks(self, timeline_weeks: int = 4, goal_text: str = "") -> List[Dict]:
+        return [
+            {"title": "Research and Planning", "hours": 8, "priority": "high", "deps": []},
+            {"title": "Design and Strategy", "hours": 10, "priority": "high", "deps": [0]},
+            {"title": "Implementation Phase 1", "hours": 12, "priority": "medium", "deps": [1]},
+            {"title": "Implementation Phase 2", "hours": 12, "priority": "medium", "deps": [2]},
+            {"title": "Testing and Review", "hours": 6, "priority": "medium", "deps": [3]},
+            {"title": "Final Adjustments", "hours": 4, "priority": "low", "deps": [4]}
+        ]
+    
+    def _structure_fallback_tasks(self, tasks: List[Dict], goal_text: str, timeline_weeks: int) -> Dict[str, Any]:
+        """Structure the context-aware fallback tasks."""
         start_date = datetime.now()
         structured_tasks = []
         
-        for i, task in enumerate(basic_tasks):
-            deadline = start_date + timedelta(days=(i + 1) * (timeline_weeks * 7 // len(basic_tasks)))
+        days_per_task = (timeline_weeks * 7) / len(tasks)
+        
+        for i, task in enumerate(tasks):
+            deadline = start_date + timedelta(days=int((i + 1) * days_per_task))
             structured_tasks.append({
                 "title": task["title"],
                 "description": f"Complete {task['title'].lower()} for: {goal_text}",
                 "estimated_hours": task["hours"],
                 "priority": task["priority"],
                 "deadline": deadline,
-                "dependencies": [i] if i > 0 else []
+                "dependencies": task.get("deps", [])
             })
         
         return {
@@ -173,6 +316,6 @@ Guidelines:
                 "description": f"Goal: {goal_text}"
             },
             "tasks": structured_tasks,
-            "total_estimated_hours": sum(task["estimated_hours"] for task in structured_tasks),
+            "total_estimated_hours": sum(task["hours"] for task in tasks),
             "estimated_completion_date": start_date + timedelta(weeks=timeline_weeks)
         }

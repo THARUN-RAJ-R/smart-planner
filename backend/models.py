@@ -40,6 +40,9 @@ class TaskDependency(Base):
     id = Column(Integer, primary_key=True, index=True)
     task_id = Column(Integer, ForeignKey("tasks.id"), nullable=False)
     depends_on_task_id = Column(Integer, ForeignKey("tasks.id"), nullable=False)
+    explanation = Column(Text, nullable=True)  # Why this dependency exists
+    dependency_type = Column(String(50), default="prerequisite")  # prerequisite, resource, approval, etc.
+    is_critical = Column(Boolean, default=False)  # Is this dependency on the critical path?
     created_at = Column(DateTime, default=datetime.utcnow)
     
     task = relationship("Task", foreign_keys=[task_id], back_populates="dependencies")

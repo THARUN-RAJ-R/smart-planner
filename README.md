@@ -28,7 +28,7 @@ Smart Task Planner is an AI-powered application that takes user goals and automa
 
 1. **Clone the repository**
    ```bash
-   git clone <repository-url>
+   git clone https://github.com/your-username/smart-task-planner.git
    cd smart-task-planner
    ```
 

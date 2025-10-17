@@ -12,12 +12,21 @@ class TaskBase(BaseModel):
 class TaskCreate(TaskBase):
     pass
 
+class TaskDependencyInfo(BaseModel):
+    task_id: int
+    task_title: str
+    explanation: Optional[str] = None
+    dependency_type: str = "prerequisite"
+    is_critical: bool = False
+
 class TaskResponse(TaskBase):
     id: int
     goal_id: int
     status: str
     created_at: datetime
-    dependencies: List[int] = []
+    dependencies: List[TaskDependencyInfo] = []
+    suggested_start_date: Optional[datetime] = None
+    blocking_tasks: List[int] = []  # Tasks that depend on this one
     
     class Config:
         from_attributes = True
